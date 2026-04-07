@@ -1,0 +1,20 @@
+[Unit]
+Description=Model Router - Smart LLM Model Switcher
+After=network.target llama-server.service
+Wants=llama-server.service
+
+[Service]
+Type=simple
+User=san-pc
+Group=san-pc
+WorkingDirectory=/home/san-pc/model-router
+ExecStart=/home/san-pc/model-router/venv/bin/uvicorn router:app \
+  --host 127.0.0.1 --port 19000 --workers 1
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+Environment=PATH=/usr/local/cuda/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Stack — Setup &amp; Doctor</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0d1117;--surface:#161b22;--card:#1c2128;--border:#30363d;--text:#e6edf3;--dim:#8b949e;--green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--purple:#bc8cff;--radius:12px}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.6}
+.container{max-width:960px;margin:0 auto;padding:24px 20px}
+h1{font-size:28px;margin-bottom:4px;display:flex;align-items:center;gap:12px}
+h1 .icon{font-size:36px}
+.subtitle{color:var(--dim);margin-bottom:32px;font-size:15px}
+h2{font-size:20px;margin:32px 0 16px;color:var(--blue);display:flex;align-items:center;gap:8px}
+h2 .num{background:var(--blue);color:#000;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:24px;border-bottom:1px solid var(--border);padding-bottom:0}
+.tab{padding:10px 20px;cursor:pointer;border:none;background:none;color:var(--dim);font-size:15px;font-weight:600;border-bottom:2px solid transparent;transition:.2s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Architecture */
+.arch-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;overflow-x:auto;margin:16px 0;font-family:'Fira Code',Consolas,monospace;font-size:13px;white-space:pre;line-height:1.5;color:var(--dim)}
+
+/* Steps */
+.step{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin:12px 0}
+.step p{margin:8px 0;color:var(--dim)}
+code{background:var(--surface);padding:2px 8px;border-radius:6px;font-family:'Fira Code',Consolas,monospace;font-size:13px;color:var(--purple)}
+pre{background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:16px;margin:12px 0;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0;color:var(--text)}
+
+/* Doctor */
+.checks-grid{display:flex;flex-direction:column;gap:8px}
+.check-row{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:8px;transition:.2s}
+.check-row.pass{border-color:var(--green)}
+.check-row.fail{border-color:var(--red)}
+.check-row.warn{border-color:var(--yellow)}
+.check-row.loading{opacity:.7}
+.check-icon{font-size:20px;width:28px;text-align:center;flex-shrink:0}
+.check-name{flex:1;font-weight:600;font-size:14px}
+.check-detail{color:var(--dim);font-size:13px;text-align:right;max-width:50%}
+
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 24px;border:none;border-radius:8px;background:var(--green);color:#000;font-size:15px;font-weight:600;cursor:pointer;transition:.2s}
+.btn:hover{filter:brightness(1.1)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.secondary{background:var(--border);color:var(--text)}
+
+.summary{margin-top:20px;padding:16px 20px;border-radius:var(--radius);font-size:16px;font-weight:600;text-align:center}
+.summary.all-pass{background:rgba(63,185,80,.15);color:var(--green);border:1px solid var(--green)}
+.summary.has-fail{background:rgba(248,81,73,.15);color:var(--red);border:1px solid var(--red)}
+
+/* Port table */
+table{width:100%;border-collapse:collapse;margin:16px 0}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);font-size:14px}
+th{color:var(--blue);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+td code{font-size:12px}
+
+/* Quick test */
+.test-area{margin:16px 0}
+.test-area textarea{width:100%;height:60px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;color:var(--text);font-size:14px;resize:vertical;font-family:inherit}
+.test-result{margin-top:12px;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:14px;white-space:pre-wrap;max-height:300px;overflow-y:auto;display:none}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1><span class="icon">🏗️</span> LLM Stack</h1>
+<p class="subtitle">Local LLM inference with dual-model routing, web search agent, and ChatGPT-like UI</p>
+
+<div class="tabs">
+    <button class="tab active" onclick="switchTab('doctor')">🩺 Doctor</button>
+    <button class="tab" onclick="switchTab('setup')">📦 Setup Guide</button>
+    <button class="tab" onclick="switchTab('arch')">🏛️ Architecture</button>
+    <button class="tab" onclick="switchTab('test')">🧪 Quick Test</button>
+</div>
+
+<!-- ═══════════════ DOCTOR TAB ═══════════════ -->
+<div id="tab-doctor" class="tab-content active">
+    <p style="color:var(--dim);margin-bottom:16px">ตรวจสอบว่าทุก component ทำงานปกติ — กดปุ่มเพื่อเริ่มตรวจ</p>
+    <button class="btn" id="runDoctorBtn" onclick="runDoctor()">🩺 Run Health Check</button>
+    <button class="btn secondary" onclick="runDoctor()" style="margin-left:8px" id="rerunBtn">↻ Re-run</button>
+
+    <div class="checks-grid" id="checksGrid" style="margin-top:20px"></div>
+    <div id="summaryBox"></div>
+</div>
+
+<!-- ═══════════════ SETUP TAB ═══════════════ -->
+<div id="tab-setup" class="tab-content">
+
+<h2><span class="num">0</span> Prerequisites</h2>
+<div class="step">
+    <p>ระบบที่ต้องมี:</p>
+    <ul style="margin:8px 0 8px 20px;color:var(--dim)">
+        <li>Ubuntu 22.04+ หรือ Debian 12+</li>
+        <li>NVIDIA GPU (แนะนำ VRAM ≥ 24 GB เช่น RTX 3090/4090)</li>
+        <li>CUDA Toolkit + nvidia-driver</li>
+        <li>RAM ≥ 32 GB, Disk ≥ 100 GB</li>
+        <li>Python 3.10+, nginx, git</li>
+    </ul>
+<pre><code>sudo apt update
+sudo apt install -y build-essential cmake python3-venv python3-pip nginx git curl</code></pre>
+</div>
+
+<h2><span class="num">1</span> Build llama.cpp (CUDA)</h2>
+<div class="step">
+<pre><code>cd ~
+git clone https://github.com/ggerganov/llama.cpp.git
+cd llama.cpp
+cmake -B build -DGGML_CUDA=ON
+cmake --build build -j$(nproc) --target llama-server</code></pre>
+    <p>ตรวจสอบ: <code>~/llama.cpp/build/bin/llama-server --version</code></p>
+</div>
+
+<h2><span class="num">2</span> Download Models</h2>
+<div class="step">
+<pre><code>mkdir -p ~/models && cd ~/models
+
+# Qwen3-Coder-30B (coding model, ~20 GB)
+huggingface-cli download Qwen/Qwen3-Coder-30B-A3B-Instruct-GGUF \
+    Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf --local-dir .
+
+# DeepSeek-R1-32B (reasoning/research model, ~19 GB)
+huggingface-cli download bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF \
+    DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf --local-dir .</code></pre>
+    <p>หรือใช้ <code>pip install huggingface-hub</code> ก่อนถ้ายังไม่มี <code>huggingface-cli</code></p>
+</div>
+
+<h2><span class="num">3</span> Clone &amp; Setup LLM Stack</h2>
+<div class="step">
+<pre><code>cd ~
+git clone https://github.com/YOUR_USERNAME/llm-stack.git
+cd llm-stack
+bash scripts/setup.sh</code></pre>
+    <p>สคริปต์จะทำทุกอย่างให้อัตโนมัติ: venv, systemd services, nginx, sudoers, deploy web UI</p>
+</div>
+
+<h2><span class="num">4</span> Verify</h2>
+<div class="step">
+<pre><code># CLI health check
+bash scripts/doctor.sh
+
+# Or open in browser
+# http://YOUR_IP/doctor</code></pre>
+    <p>ถ้า doctor ผ่านหมด → พร้อมใช้งาน! เปิด <code>http://YOUR_IP/chat</code> เพื่อเริ่มแชท</p>
+</div>
+
+<h2><span class="num">5</span> Ports &amp; Endpoints</h2>
+<div class="step">
+<table>
+    <tr><th>Service</th><th>Port</th><th>Path</th><th>Description</th></tr>
+    <tr><td>Qwen3-Coder</td><td><code>18080</code></td><td>—</td><td>llama.cpp (primary coding model)</td></tr>
+    <tr><td>DeepSeek-R1</td><td><code>18081</code></td><td>—</td><td>llama.cpp (reasoning model, standby)</td></tr>
+    <tr><td>Model Router</td><td><code>19000</code></td><td>—</td><td>Smart model switcher</td></tr>
+    <tr><td>Research Agent</td><td><code>19001</code></td><td>—</td><td>ReAct loop + web search</td></tr>
+    <tr><td>Nginx</td><td><code>80</code></td><td><code>/v1/</code></td><td>→ Qwen3-Coder (for Cline/IDE)</td></tr>
+    <tr><td></td><td></td><td><code>/research/</code></td><td>→ DeepSeek-R1 (direct)</td></tr>
+    <tr><td></td><td></td><td><code>/agent/</code></td><td>→ Research agent (deep research)</td></tr>
+    <tr><td></td><td></td><td><code>/chat</code></td><td>Web chat UI</td></tr>
+    <tr><td></td><td></td><td><code>/doctor</code></td><td>This health check page</td></tr>
+    <tr><td></td><td></td><td><code>/history/</code></td><td>Chat history API</td></tr>
+    <tr><td></td><td></td><td><code>/status</code></td><td>Active model & slot status</td></tr>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════ ARCHITECTURE TAB ═══════════════ -->
+<div id="tab-arch" class="tab-content">
+<div class="arch-box">
+                          ┌─────────────────────────────────────────┐
+                          │           <span style="color:var(--blue)">Nginx (Port 80)</span>               │
+                          │     Rate limiting + path-based routing  │
+                          └──────────┬──────────┬──────────┬────────┘
+                                     │          │          │
+                          ┌──────────┘    ┌─────┘    ┌─────┘
+                          │               │          │
+                     <span style="color:var(--green)">/v1/</span>  <span style="color:var(--green)">/research/</span>  <span style="color:var(--green)">/agent/</span>     <span style="color:var(--green)">/history/</span>
+                    Cline    Direct R1   Research    Chat history
+                          │               │          │
+                          └───────┬───────┘    ┌─────┘
+                                  │            │
+                    ┌─────────────▼──┐   ┌─────▼──────────────┐
+                    │  <span style="color:var(--purple)">Model Router</span>   │   │  <span style="color:var(--purple)">Research Agent</span>     │
+                    │  Port 19000    │   │  Port 19001        │
+                    │  FastAPI       │   │  FastAPI + ReAct   │
+                    │  Smart switch  │   │  DuckDuckGo+arXiv  │
+                    └──┬─────────┬───┘   └────────────────────┘
+                       │         │
+              ┌────────▼───┐ ┌──▼────────────┐
+              │ <span style="color:var(--yellow)">Qwen3-Coder</span> │ │ <span style="color:var(--yellow)">DeepSeek-R1</span>    │
+              │ Port 18080 │ │ Port 18081    │
+              │ 30B (Q5_K) │ │ 32B (Q4_K)   │
+              │ ctx 65536  │ │ ctx 32768    │
+              │ llama.cpp  │ │ llama.cpp    │
+              └──────┬─────┘ └──────┬───────┘
+                     │              │
+                     └──────┬───────┘
+                            │
+                     ┌──────▼──────┐
+                     │  <span style="color:var(--green)">NVIDIA GPU</span>  │
+                     │  RTX 3090+  │
+                     │  24GB VRAM  │
+                     └─────────────┘
+</div>
+
+<h2 style="margin-top:24px">Key Features</h2>
+<div class="step">
+<ul style="margin:8px 0 8px 20px;color:var(--dim)">
+    <li><b>Dual-model auto-switching</b> — GPU ใบเดียวรัน 2 model สลับกันอัตโนมัติตาม request path</li>
+    <li><b>KV cache preservation</b> — สลับ model โดยไม่เสีย context (--slot-save-path)</li>
+    <li><b>Rate limiting</b> — ป้องกัน Cline spam (30 req/min per IP)</li>
+    <li><b>ReAct research agent</b> — ค้นหา DuckDuckGo + arXiv แบบ real-time, คิดแบบ chain-of-thought</li>
+    <li><b>Smart intent classifier</b> — แยก search/direct/followup query อัตโนมัติ (ไม่ search ทุกคำถาม)</li>
+    <li><b>ChatGPT-like UI</b> — Edit, retry, copy, syntax highlight, think blocks, model selector</li>
+    <li><b>Persistent chat history</b> — SQLite backend, conversation management</li>
+    <li><b>OpenAI-compatible API</b> — ใช้กับ Cline, Continue, Open Interpreter ได้เลย</li>
+</ul>
+</div>
+
+<h2>File Structure</h2>
+<div class="step">
+<pre><code>llm-stack/
+├── model-router/
+│   ├── router.py           # Smart model switcher (FastAPI)
+│   └── requirements.txt
+├── research-agent/
+│   ├── agent.py            # ReAct agent + history API (FastAPI)
+│   └── requirements.txt
+├── web/
+│   ├── chat.html           # ChatGPT-like chat interface
+│   └── doctor.html         # This setup & health check page
+├── config/
+│   ├── nginx/
+│   │   └── llama-proxy     # Nginx reverse proxy config
+│   └── systemd/
+│       ├── llama-server.service     # Qwen3-Coder llama.cpp
+│       ├── llama-deepseek.service   # DeepSeek-R1 llama.cpp
+│       ├── model-router.service     # Model router daemon
+│       └── research-agent.service   # Research agent daemon
+├── scripts/
+│   ├── setup.sh            # Full auto-setup (run once)
+│   └── doctor.sh           # CLI health check
+├── tests/
+│   ├── test_agent.py       # Agent regression tests
+│   └── test_tc.py          # Correction/reformulation tests
+├── .gitignore
+└── README.md</code></pre>
+</div>
+</div>
+
+<!-- ═══════════════ QUICK TEST TAB ═══════════════ -->
+<div id="tab-test" class="tab-content">
+    <h2 style="margin-top:0">Quick API Test</h2>
+    <p style="color:var(--dim);margin-bottom:16px">ทดสอบ API โดยตรง — ส่ง prompt ไปยัง endpoint ที่เลือก</p>
+
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <select id="testEndpoint" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:14px">
+            <option value="/v1/chat/completions">Qwen3-Coder (/v1/)</option>
+            <option value="/agent/v1/chat/completions">Research Agent (/agent/)</option>
+            <option value="/research/v1/chat/completions">DeepSeek-R1 (/research/)</option>
+        </select>
+    </div>
+    <div class="test-area">
+        <textarea id="testPrompt" placeholder='พิมพ์ข้อความทดสอบ เช่น "Hello, who are you?"'>สวัสดี แนะนำตัวหน่อย</textarea>
+    </div>
+    <button class="btn" onclick="runTest()" id="testBtn">▶ Send</button>
+    <button class="btn secondary" onclick="stopTest()" id="stopBtn" style="display:none;margin-left:8px">■ Stop</button>
+    <div class="test-result" id="testResult"></div>
+</div>
+
+</div><!-- container -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// Tab switching
+// ═══════════════════════════════════════════════════════════════════════════
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    event.target.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Doctor — Health Checks
+// ═══════════════════════════════════════════════════════════════════════════
+const CHECKS = [
+    {
+        id: 'gpu', name: 'NVIDIA GPU',
+        category: 'System',
+        check: async () => {
+            // We can't call nvidia-smi from browser, but we can infer from model status
+            return { status: 'skip', detail: 'ตรวจผ่าน llama-server แทน' };
+        }
+    },
+    {
+        id: 'llama-qwen', name: 'llama-server (Qwen3-Coder)',
+        category: 'LLM Servers',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/health', 5000);
+                const d = await r.json();
+                if (d.status === 'ok' || d.active_model)
+                    return { status: 'pass', detail: `active_model: ${d.active_model || 'qwen3'}` };
+                return { status: 'warn', detail: JSON.stringify(d) };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    },
+    {
+        id: 'router', name: 'Model Router (port 19000)',
+        category: 'LLM Servers',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/status', 5000);
+                const d = await r.json();
+                const model = d.active_model || '?';
+                const switching = d.switching ? '(switching...)' : '';
+                return { status: 'pass', detail: `model: ${model} ${switching}` };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    },
+    {
+        id: 'agent', name: 'Research Agent (port 19001)',
+        category: 'Services',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/agent/health', 5000);
+                const d = await r.json();
+                if (d.status === 'ok')
+                    return { status: 'pass', detail: `tools: ${(d.tools||[]).join(', ')}` };
+                return { status: 'warn', detail: JSON.stringify(d) };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    },
+    {
+        id: 'nginx', name: 'Nginx Proxy',
+        category: 'Services',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/queue-status', 5000);
+                const d = await r.json();
+                if (d.proxy) return { status: 'pass', detail: `models: ${(d.models||[]).join(', ')}` };
+                return { status: 'warn', detail: 'unexpected response' };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    },
+    {
+        id: 'chat', name: 'Chat Web UI (/chat)',
+        category: 'Web',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/chat', 5000);
+                if (r.ok) return { status: 'pass', detail: `HTTP ${r.status}` };
+                return { status: 'fail', detail: `HTTP ${r.status}` };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    },
+    {
+        id: 'history', name: 'History API (/history/)',
+        category: 'Web',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/history/', 5000);
+                if (r.ok) {
+                    const d = await r.json();
+                    return { status: 'pass', detail: `${Array.isArray(d) ? d.length : '?'} conversations` };
+                }
+                return { status: 'fail', detail: `HTTP ${r.status}` };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    },
+    {
+        id: 'llm-test', name: 'LLM Response Test',
+        category: 'End-to-End',
+        check: async () => {
+            try {
+                const r = await fetchWithTimeout('/v1/chat/completions', 30000, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        model: 'qwen3-coder-30b',
+                        messages: [{role:'user',content:'Reply with exactly: HEALTH_OK'}],
+                        max_tokens: 20, temperature: 0, stream: false
+                    })
+                });
+                if (!r.ok) return { status: 'fail', detail: `HTTP ${r.status}` };
+                const d = await r.json();
+                const content = d.choices?.[0]?.message?.content || '';
+                if (content.includes('HEALTH_OK'))
+                    return { status: 'pass', detail: 'LLM responded correctly' };
+                return { status: 'warn', detail: `response: "${content.slice(0,60)}"` };
+            } catch(e) { return { status: 'fail', detail: e.message }; }
+        }
+    }
+];
+
+async function fetchWithTimeout(url, ms, opts = {}) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+        return await fetch(url, { ...opts, signal: ctrl.signal });
+    } finally { clearTimeout(timer); }
+}
+
+async function runDoctor() {
+    const grid = document.getElementById('checksGrid');
+    const summary = document.getElementById('summaryBox');
+    grid.innerHTML = '';
+    summary.innerHTML = '';
+
+    // Render placeholder rows
+    let lastCat = '';
+    for (const c of CHECKS) {
+        if (c.category !== lastCat) {
+            lastCat = c.category;
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'font-weight:700;color:var(--blue);margin-top:12px;font-size:13px;text-transform:uppercase;letter-spacing:.5px';
+            hdr.textContent = c.category;
+            grid.appendChild(hdr);
+        }
+        const row = document.createElement('div');
+        row.className = 'check-row loading';
+        row.id = 'check-' + c.id;
+        row.innerHTML = `
+            <span class="check-icon">⏳</span>
+            <span class="check-name">${c.name}</span>
+            <span class="check-detail">checking...</span>
+        `;
+        grid.appendChild(row);
+    }
+
+    // Run checks
+    let passed = 0, failed = 0, warned = 0;
+    for (const c of CHECKS) {
+        const row = document.getElementById('check-' + c.id);
+        try {
+            const result = await c.check();
+            row.classList.remove('loading');
+            if (result.status === 'pass') {
+                row.classList.add('pass');
+                row.querySelector('.check-icon').textContent = '✅';
+                passed++;
+            } else if (result.status === 'warn' || result.status === 'skip') {
+                row.classList.add('warn');
+                row.querySelector('.check-icon').textContent = '⚠️';
+                warned++;
+            } else {
+                row.classList.add('fail');
+                row.querySelector('.check-icon').textContent = '❌';
+                failed++;
+            }
+            row.querySelector('.check-detail').textContent = result.detail || '';
+        } catch (e) {
+            row.classList.remove('loading');
+            row.classList.add('fail');
+            row.querySelector('.check-icon').textContent = '❌';
+            row.querySelector('.check-detail').textContent = e.message;
+            failed++;
+        }
+    }
+
+    // Summary
+    const total = passed + failed + warned;
+    if (failed === 0) {
+        summary.innerHTML = `<div class="summary all-pass">✅ ผ่านทั้งหมด! ${passed}/${total} checks passed</div>`;
+    } else {
+        summary.innerHTML = `<div class="summary has-fail">❌ ${failed} failed, ${passed} passed, ${warned} warnings — ดูรายละเอียดด้านบน</div>`;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Quick Test
+// ═══════════════════════════════════════════════════════════════════════════
+let testAbort = null;
+
+async function runTest() {
+    const endpoint = document.getElementById('testEndpoint').value;
+    const prompt = document.getElementById('testPrompt').value.trim();
+    if (!prompt) return;
+
+    const resultEl = document.getElementById('testResult');
+    resultEl.style.display = 'block';
+    resultEl.textContent = '';
+    document.getElementById('testBtn').style.display = 'none';
+    document.getElementById('stopBtn').style.display = 'inline-flex';
+
+    testAbort = new AbortController();
+
+    try {
+        const r = await fetch(endpoint, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                model: 'auto',
+                messages: [{role: 'user', content: prompt}],
+                stream: true, temperature: 0.6
+            }),
+            signal: testAbort.signal
+        });
+
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+
+        while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, {stream: true});
+            const lines = buf.split('\n');
+            buf = lines.pop();
+            for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                const p = line.slice(6).trim();
+                if (p === '[DONE]') break;
+                try {
+                    const d = JSON.parse(p);
+                    const tok = d.choices?.[0]?.delta?.content || '';
+                    if (tok) resultEl.textContent += tok;
+                } catch {}
+            }
+        }
+    } catch (e) {
+        if (e.name !== 'AbortError')
+            resultEl.textContent += '\n\n[Error: ' + e.message + ']';
+    }
+
+    document.getElementById('testBtn').style.display = 'inline-flex';
+    document.getElementById('stopBtn').style.display = 'none';
+}
+
+function stopTest() {
+    if (testAbort) testAbort.abort();
+}
+
+// Auto-run doctor on load
+window.addEventListener('load', () => setTimeout(runDoctor, 500));
+</script>
+</body>
+</html>

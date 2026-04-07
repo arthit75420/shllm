@@ -1,0 +1,30 @@
+[Unit]
+Description=llama.cpp server - DeepSeek-R1-Distill-Qwen-32B
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=san-pc
+Group=san-pc
+ExecStartPre=+/usr/bin/nvidia-smi -pm 1
+ExecStart=/home/san-pc/llama.cpp/build/bin/llama-server \
+  -m /home/san-pc/models/DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf \
+  -a deepseek-r1-32b \
+  -ngl 99 \
+  -c 32768 \
+  --flash-attn on \
+  -ctk q4_0 \
+  -ctv q4_0 \
+  -np 1 \
+  -ub 512 \
+  --timeout 600 \
+  --no-context-shift \
+  --slot-save-path /home/san-pc/llama-cache-r1 \
+  --port 18081 \
+  --host 127.0.0.1 \
+  -fit off
+Restart=no
+StandardOutput=journal
+StandardError=journal
+Environment=PATH=/usr/local/cuda/bin:/usr/bin:/bin

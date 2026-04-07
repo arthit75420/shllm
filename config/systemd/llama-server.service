@@ -1,0 +1,35 @@
+[Unit]
+Description=llama.cpp server - Qwen3-Coder-30B-A3B
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=san-pc
+Group=san-pc
+ExecStartPre=+/usr/bin/nvidia-smi -pm 1
+ExecStart=/home/san-pc/llama.cpp/build/bin/llama-server \
+  -m /home/san-pc/models/Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf \
+  -a qwen3-coder-30b \
+  -ngl 99 \
+  -c 65536 \
+  --flash-attn on \
+  -ctk q4_0 \
+  -ctv q4_0 \
+  -np 1 \
+  -ub 512 \
+  --timeout 600 \
+  --cache-reuse 64 \
+  --no-context-shift \
+  --slot-save-path /home/san-pc/llama-cache \
+  --port 18080 \
+  --host 127.0.0.1 \
+  -fit off
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+Environment=PATH=/usr/local/cuda/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=multi-user.target

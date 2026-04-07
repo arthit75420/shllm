@@ -1,0 +1,19 @@
+[Unit]
+Description=Research Agent - ReAct LLM with DuckDuckGo + arXiv
+After=network.target model-router.service
+Wants=model-router.service
+
+[Service]
+Type=simple
+User=san-pc
+Group=san-pc
+WorkingDirectory=/home/san-pc/research-agent
+ExecStart=/home/san-pc/research-agent/venv/bin/uvicorn agent:app \
+  --host 127.0.0.1 --port 19001 --workers 1
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

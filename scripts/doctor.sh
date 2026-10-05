@@ -39,15 +39,22 @@ echo -e "${BOLD}${CYAN}╚══════════════════
 # ── System ──────────────────────────────────────────────────────────────────
 echo -e "\n${BOLD}[ System ]${RESET}"
 
+gpu_info=""
 if command -v nvidia-smi &>/dev/null; then
     gpu_info=$(nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+fi
+
+if [[ -n "$gpu_info" ]]; then
+    check "GPU" "ok" "NVIDIA — $gpu_info"
+elif command -v rocminfo &>/dev/null; then
+    gpu_info=$(rocminfo 2>/dev/null | awk '/Marketing Name:/ && /Radeon/ {sub(/^[^:]*:[[:space:]]*/, ""); print; exit}')
     if [[ -n "$gpu_info" ]]; then
-        check "NVIDIA GPU" "ok" "$gpu_info"
+        check "GPU" "ok" "AMD ROCm — $gpu_info"
     else
-        check "NVIDIA GPU" "fail" "nvidia-smi returned no data"
+        check "GPU" "fail" "rocminfo found no Radeon GPU"
     fi
 else
-    check "NVIDIA GPU" "fail" "nvidia-smi not found"
+    check "GPU" "fail" "no working NVIDIA or AMD ROCm tools found"
 fi
 
 if command -v python3 &>/dev/null; then

@@ -127,6 +127,17 @@ async def wait_for_ready(port: int, timeout: int = 180) -> bool:
     logger.error(f"[port {port}] did not become ready within {timeout}s")
     return False
 
+
+async def backend_is_ready(port: int) -> bool:
+    """Return whether the selected inference server is ready to accept requests."""
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            response = await client.get(f"http://127.0.0.1:{port}/health")
+        payload = response.json()
+        return response.status_code == 200 and isinstance(payload, dict) and payload.get("status") == "ok"
+    except (httpx.RequestError, ValueError):
+        return False
+
 # ---------------------------------------------------------------------------
 # Model switching
 # ---------------------------------------------------------------------------
@@ -252,6 +263,14 @@ async def llm_proxy(request: Request, path: str):
                 )
 
     port = MODELS[requested]["port"]
+
+    if not await backend_is_ready(port):
+        logger.error(f"[port {port}] inference backend unavailable; refusing CPU fallback")
+        return Response(
+            content='{"error":{"message":"GPU inference backend is unavailable or not ready; CPU fallback is disabled.","type":"server_error","code":503}}',
+            status_code=503,
+            media_type="application/json",
+        )
 
     # Build target URL (preserve query string)
     query = str(request.url.query)

@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp server - Qwen3-Coder-30B-A3B
+Description=llama.cpp ROCm server - Qwen3.8-27B
 After=network.target
 Wants=network.target
 
@@ -7,21 +7,22 @@ Wants=network.target
 Type=simple
 User=san-pc
 Group=san-pc
-ExecStartPre=+/usr/bin/nvidia-smi -pm 1
-ExecStart=/home/san-pc/llama.cpp/build/bin/llama-server \
-  -m /home/san-pc/models/Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf \
-  -a qwen3-coder-30b \
+ExecStartPre=/usr/bin/env bash /home/san-pc/llm-stack/scripts/wait-for-gpu.sh
+ExecStart=/home/san-pc/llama.cpp/build-rocm/bin/llama-server \
+  -m /home/san-pc/models/Qwen3.8-27B-Q4_K_M.gguf \
+  -a qwen3.8-27b \
+  --device ROCm0 \
   -ngl 99 \
-  -c 65536 \
+  -c 131072 \
+  -n 16384 \
   --flash-attn on \
   -ctk q4_0 \
   -ctv q4_0 \
   -np 1 \
   -ub 512 \
   --timeout 600 \
-  --cache-reuse 64 \
   --no-context-shift \
-  --slot-save-path /home/san-pc/llama-cache \
+  --slot-save-path /home/san-pc/llama-cache-qwen38 \
   --port 18080 \
   --host 127.0.0.1 \
   -fit off
@@ -29,7 +30,8 @@ Restart=on-failure
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
-Environment=PATH=/usr/local/cuda/bin:/usr/bin:/bin
+Environment=PATH=/opt/rocm-7.2.4/bin:/usr/bin:/bin
+Environment=LD_LIBRARY_PATH=/opt/rocm-7.2.4/lib
 
 [Install]
 WantedBy=multi-user.target
